@@ -220,6 +220,10 @@
   }
 
   window.addEventListener("hashchange", render);
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest && e.target.closest("[data-go]");
+    if (el) { e.preventDefault(); go(el.dataset.go); }
+  });
   document.addEventListener("DOMContentLoaded", () => {
     setTimeout(() => { const s = $("#splash"); if (s) s.classList.add("hide"); }, 900);
     render();
