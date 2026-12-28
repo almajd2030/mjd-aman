@@ -27,7 +27,7 @@
       { id: "my", label: "بلاغاتي", icon: "i-list" },
       { id: "about", label: "عن التطبيق", icon: "i-info" }
     ];
-    return `<div class="tabbar">${items.map((i) => `<a class="tab ${active === i.id ? "on" : ""}" href="#/${i.id}">${icon(i.icon)}<span>${i.label}</span></a>`).join("")}</div>`;
+    return `<div class="tabbar"><div class="tabbar-in">${items.map((i) => `<a class="tab ${active === i.id ? "on" : ""}" href="#/${i.id}">${icon(i.icon)}<span>${i.label}</span></a>`).join("")}</div></div>`;
   }
 
   function riskBadge(r) {

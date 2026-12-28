@@ -9,7 +9,7 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const icon = (name, cls) => `<svg class="i ${cls || ""}" aria-hidden="true"><use href="#${name}"></use></svg>`;
-  const arNum = (n) => String(n).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+  const arNum = (n) => String(n);
 
   function fmtDate(v) {
     if (!v) return "—";
