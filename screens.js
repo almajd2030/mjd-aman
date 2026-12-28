@@ -61,6 +61,11 @@
         <div id="found"></div>
       </div>
 
+      <div class="row" style="gap:10px;margin-top:14px">
+        <a class="btn danger" href="#/emergency" style="flex:1;min-height:52px">${icon("i-warn")} اتنصب عليّ</a>
+        <a class="btn" href="#/top" style="flex:1;min-height:52px">${icon("i-list")} الأكتر بلاغًا</a>
+      </div>
+
       <div class="quick">
         <div class="qcard"><div class="ico">${icon("i-eye")}</div><b>بلاغات بس</b><span>عدد وأنواع — مفيش أسماء</span></div>
         <div class="qcard"><div class="ico">${icon("i-shield")}</div><b>٣ بلاغات</b><span>أقل من كده مفيش نتيجة</span></div>
@@ -69,6 +74,12 @@
 
       <div class="section-t"><h2>افحص قبل ما تحوّل</h2><a href="#/tips">كل النصايح</a></div>
       ${C.tips.slice(0, 3).map((t, i) => `<div class="tipmini"><div class="n">${arNum(i + 1)}</div><div><b>${esc(t.t)}</b><p>${esc(t.d)}</p></div></div>`).join("")}
+
+      <div class="section-t"><h2>أنواع النصب في مصر</h2><a href="#/scams">كل الأنواع</a></div>
+      <div class="chips">${window.KCDATA.scamTypes.map((x) => `<a class="chip" href="#/scam?id=${x.id}">${icon(x.icon)}${esc(x.label)}</a>`).join("")}</div>
+
+      <div class="section-t"><h2>آخر البلاغات</h2><a href="#/top">الأكتر بلاغًا</a></div>
+      <div id="recentBox"></div>
 
       <div class="section-t"><h2>عندك إيصال تحويل؟</h2></div>
       <div class="card" style="display:flex;gap:14px;align-items:center" data-go="receipt">
@@ -118,6 +129,11 @@
     }));
     U.$("#goCheck").onclick = doCheck;
     refresh();
+    if (window.KCW) {
+      const rb = U.$("#recentBox");
+      if (rb) window.KCW.renderRecent(rb);
+      window.KCW.refreshWatch().then((n) => { if (n > 0) toast("فيه بلاغات جديدة على أهداف بتراقبها", "ok"); });
+    }
 
     async function doCheck() {
       const v = q.value.trim();
@@ -188,6 +204,8 @@
     <div class="actions">
       <button class="btn primary" data-report="1">${icon("i-flag")} بلّغ عن الهدف ده</button>
       <button class="btn ghost" data-go="official">${icon("i-out")} بلّغ رسمي (108 / البنك المركزي / EG-CERT)</button>
+      <button class="btn ghost" data-share="1">${icon("i-out")} شارك التحذير على واتساب</button>
+      <button class="btn ghost" data-watch="1">${icon("i-eye")} راقب الهدف ده</button>
       ${r.enough ? `<button class="btn ghost" data-object="1">${icon("i-info")} اعتراض على البلاغات</button>` : ""}
     </div>
     ${tabbar("home")}`;
@@ -199,6 +217,13 @@
     if (b) b.onclick = () => { U.state.report = { kind: r.kind, target: r.display, details: "", file: null }; U.go("report"); };
     const o = U.$("[data-object]");
     if (o) o.onclick = () => U.go("object");
+    const sh = U.$("[data-share]");
+    if (sh) sh.onclick = () => window.KCW.shareResult(r);
+    const wb = U.$("[data-watch]");
+    if (wb) wb.onclick = () => {
+      const ok = window.KCW.watch.add({ norm: U.norm(r.kind, r.display), kind: r.kind, target: r.display, count: r.count || 0 });
+      toast(ok ? "الهدف بقى في المراقبة" : "الهدف موجود في المراقبة بالفعل", ok ? "ok" : "");
+    };
   };
 
   /* ---------------- REPORT ---------------- */

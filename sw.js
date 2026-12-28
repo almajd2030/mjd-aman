@@ -1,5 +1,5 @@
-const CACHE = "mjd-aman-v7";
-const ASSETS = ["./", "index.html", "app.css?v=7", "config.js?v=7", "core.js?v=7", "screens.js?v=7", "pages.js?v=7", "admin.js?v=7", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
+const CACHE = "mjd-aman-v8";
+const ASSETS = ["./", "index.html", "app.css?v=8", "config.js?v=8", "core.js?v=8", "screens.js?v=8", "pages.js?v=8", "pages2.js?v=8", "data.js?v=8", "admin.js?v=8", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

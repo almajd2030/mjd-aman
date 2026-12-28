@@ -164,10 +164,15 @@
     return `${T.topbar()}
     <a class="back" href="#/home">${icon("i-back")} رجوع</a>
     <div class="h1" style="font-size:22px">فحص إيصال التحويل</div>
-    <p class="p">ارفع صورة الإيصال (فودافون كاش / إنستاباي / تحويل بنكي) ونطلعلك علامات التلاعب اللي في الصورة نفسها.</p>
+    <p class="p">ارفع صورة الإيصال (فودافون كاش / إنستاباي / تحويل بنكي) — هنقرا الأرقام منها ونطلعلك علامات التلاعب.</p>
     <div class="sp16"></div>
     <div class="card">
       <label class="filepick" id="rcPick">${icon("i-image")} <span>اختار صورة الإيصال من معرض الصور</span><input type="file" id="rcFile" accept="image/*" hidden></label>
+      <div class="sp12"></div>
+      <b style="font-size:14px">المبلغ المتوقع (اختياري)</b>
+      <div class="sp8"></div>
+      <input id="rcExpect" class="ta" style="min-height:50px" inputmode="decimal" placeholder="مثال: 1500" />
+      <p class="small" style="margin-top:8px">القراءة بتحصل على جهازك. الأرقام أدق من العربي — لو مش واضح هنقولك «مقدرتش أقرا».</p>
       <div id="rcOut"></div>
     </div>
     <div class="card">
@@ -175,7 +180,7 @@
       <div class="steps">
         <div class="step"><div class="n">${arNum(1)}</div><div><b>الإشعار في تطبيقك</b><p class="small">التحويل الحقيقي لازم يبان في إشعار التطبيق أو رسالة البنك — مش صورة بس.</p></div></div>
         <div class="step"><div class="n">${arNum(2)}</div><div><b>رقم العملية</b><p class="small">كل عملية ليها رقم طويل. لو الرقم قصير أو مش موجود، ده علامة.</p></div></div>
-        <div class="step"><div class="n">${arNum(3)}</div><div><b>الاسم والمبلغ</b><p class="small">اتأكد إن الاسم والمبلغ والتاريخ مطابقين للكلام اللي اتفقتم عليه.</p></div></div>
+        <div class="step"><div class="n">${arNum(3)}</div><div><b>الاسم والمبلغ</b><p class="small">اتأكد إن الاسم والمبلغ والتاريخ مطابقين للكلام اللي اتفقتوا عليه.</p></div></div>
         <div class="step"><div class="n">${arNum(4)}</div><div><b>الخط والترتيب</b><p class="small">الخطوط اللي مش مظبوطة أو الأرقام المتراكبة علامة على تعديل.</p></div></div>
         <div class="step"><div class="n">${arNum(5)}</div><div><b>اتصل بنا مباشرة</b><p class="small">كلّم الرقم من مصدر تاني، مش من نفس المحادثة.</p></div></div>
       </div>
@@ -189,25 +194,82 @@
     f.onchange = async () => {
       const file = f.files && f.files[0];
       if (!file) return;
-      out.innerHTML = `<div class="loading"><div class="spinner"></div></div>`;
-      try {
-        const findings = await analyze(file);
-        const bad = findings.filter((x) => x.level === "bad").length;
-        const head = bad
-          ? `<div class="notenough" style="background:rgba(255,59,48,.08);border-color:rgba(255,59,48,.3);margin-top:16px"><div class="big" style="color:#ff8b84">فيه ${arNum(bad)} علامة تستاهل تشك</div><p class="p" style="margin-top:6px">متكملش التحويل غير لما تتأكد من الإشعار الرسمي في تطبيقك.</p></div>`
-          : `<div class="notenough" style="margin-top:16px"><div class="big">مفيش علامات واضحة في الصورة</div><p class="p" style="margin-top:6px">ده مش ضمان — الصور بتتعدل بسهولة. اتأكد من الإشعار الرسمي في تطبيقك.</p></div>`;
-        out.innerHTML = head + `<div class="sp12"></div>` + findings.map((x) => {
-          const cls = x.level === "bad" ? "pill rejected" : x.level === "ok" ? "pill published" : "pill pending";
-          const lbl = x.level === "bad" ? "علامة" : x.level === "ok" ? "مطمن" : "معلومة";
-          return `<div class="item"><div class="between"><b style="font-size:14px">${esc(x.title)}</b><span class="${cls}">${lbl}</span></div><p class="small" style="margin:6px 0 0">${esc(x.detail)}</p></div>`;
-        }).join("");
-      } catch (e) {
-        out.innerHTML = `<div class="disclaimer" style="margin-top:14px">مش قادر أقرا الصورة دي — جرّب صورة تانية.</div>`;
-      }
+      if (file.size > 6 * 1024 * 1024) { toast("الصورة كبيرة — جرّب صورة أصغر"); f.value = ""; return; }
+      const expect = (U.$("#rcExpect").value || "").replace(/[^\d.]/g, "");
+      out.innerHTML = `<div class="loading"><div class="spinner"></div><div class="small" style="margin-top:10px">بيقرا الصورة…</div></div>`;
+      let findings = [];
+      try { findings = await metaFindings(file); } catch (e) {}
+      let ocr = null;
+      try { ocr = await ocrFindings(file, expect); } catch (e) { ocr = [{ level: "info", title: "مقدرتش أقرا الإيصال", detail: "القراءة محتاجة إنترنت أول مرة، أو الصورة مش واضحة. اتأكد من الإشعار في تطبيقك بنفسك." }]; }
+      const all = findings.concat(ocr || []);
+      const bad = all.filter((x) => x.level === "bad").length;
+      const head = bad
+        ? `<div class="notenough" style="background:rgba(255,59,48,.08);border-color:rgba(255,59,48,.3);margin-top:16px"><div class="big" style="color:#ff8b84">فيه ${arNum(bad)} علامة تستاهل تشك</div><p class="p" style="margin-top:6px">متكملش التحويل غير لما تتأكد من الإشعار الرسمي في تطبيقك.</p></div>`
+        : `<div class="notenough" style="margin-top:16px"><div class="big">مفيش علامات واضحة</div><p class="p" style="margin-top:6px">ده مش ضمان — الصور بتتعدل بسهولة. اتأكد من الإشعار الرسمي في تطبيقك.</p></div>`;
+      out.innerHTML = head + `<div class="sp12"></div>` + all.map((x) => {
+        const cls = x.level === "bad" ? "pill rejected" : x.level === "ok" ? "pill published" : "pill pending";
+        const lbl = x.level === "bad" ? "علامة" : x.level === "ok" ? "مطمن" : "معلومة";
+        return `<div class="item"><div class="between"><b style="font-size:14px">${esc(x.title)}</b><span class="${cls}">${lbl}</span></div><p class="small" style="margin:6px 0 0">${esc(x.detail)}</p></div>`;
+      }).join("");
     };
   };
 
-  async function analyze(file) {
+  function loadTesseract() {
+    return new Promise((res, rej) => {
+      if (window.Tesseract) return res();
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/tesseract.min.js";
+      s.onload = () => res();
+      s.onerror = () => rej(new Error("no-ocr"));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ocrFindings(file, expect) {
+    await loadTesseract();
+    const res = await window.Tesseract.recognize(file, "eng");
+    const text = (res && res.data && res.data.text) || "";
+    const clean = text.replace(/\s+/g, " ");
+    const out = [];
+    if (clean.replace(/[^A-Za-z0-9\u0600-\u06FF]/g, "").length < 12) {
+      return [{ level: "info", title: "مقدرتش أقرا الإيصال", detail: "الصورة مش واضحة أو مش إيصال. جرّب صورة أوضح." }];
+    }
+    const amounts = (clean.match(/\d[\d.,]{1,10}/g) || []).map((x) => x.replace(/,/g, "")).filter((x) => !isNaN(+x));
+    const ops = clean.match(/\b\d{8,}\b/g) || [];
+    const dates = clean.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/) || clean.match(/\b(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/);
+
+    if (amounts.length) {
+      out.push({ level: "ok", title: "أرقام في الإيصال", detail: "لقينا: " + amounts.slice(0, 4).join(" · ") });
+    } else {
+      out.push({ level: "bad", title: "مفيش مبلغ واضح", detail: "مقدرتش أطلع أي رقم مبلغ من الصورة. الإيصال الحقيقي لازم يكون فيه المبلغ." });
+    }
+
+    if (expect) {
+      const ex = parseFloat(expect);
+      const hit = amounts.some((a) => Math.abs(parseFloat(a) - ex) < 0.51);
+      if (hit) out.push({ level: "ok", title: "المبلغ مطابق", detail: "المبلغ اللي كتبته موجود في الإيصال (" + expect + ")." });
+      else out.push({ level: "bad", title: "المبلغ مش مطابق", detail: "المبلغ اللي في الإيصال مش زي اللي متوقع (" + expect + "). اتأكد قبل التسليم." });
+    }
+
+    if (ops.length) {
+      out.push({ level: "ok", title: "رقم عملية موجود", detail: "لقينا رقم طويل (" + ops[0] + "). راجع إنه نفس الرقم اللي في إشعار تطبيقك." });
+    } else {
+      out.push({ level: "bad", title: "مفيش رقم عملية واضح", detail: "الإيصال الحقيقي فيه رقم عملية طويل. لو مش موجود، ده علامة." });
+    }
+
+    if (dates) {
+      let d = null;
+      if (dates[1] && dates[1].length === 4) d = new Date(+dates[1], +dates[2] - 1, +dates[3]);
+      else d = new Date(+((dates[3] || "").length === 2 ? "20" + dates[3] : dates[3]), +dates[2] - 1, +dates[1]);
+      if (!isNaN(d)) {
+        const future = d.getTime() > Date.now() + 86400000;
+        out.push({ level: future ? "bad" : "info", title: future ? "تاريخ في المستقبل" : "تاريخ في الإيصال", detail: "التاريخ المقروء: " + U.fmtDate(d) + (future ? " — تاريخ مستقبلي، ده مش طبيعي." : "") });
+      }
+    }
+    return out;
+  }
+
+  async function metaFindings(file) {
     const buf = await file.arrayBuffer();
     const u8 = new Uint8Array(buf);
     const isJpeg = u8[0] === 0xFF && u8[1] === 0xD8;
@@ -216,36 +278,19 @@
     const exif = isJpeg ? readExif(buf) : {};
     const software = (exif.Software || "").trim();
 
-    out.push({ level: "info", title: "نوع الصورة", detail: isPng ? "الصورة PNG — غالبًا سكرين شوت من الشاشة. ده طبيعي، بس سهل جدًا يتعدل." : isJpeg ? "الصورة JPEG — صورة عادية." : "نوع الصورة غير معروف." });
+    out.push({ level: "info", title: "نوع الصورة", detail: isPng ? "PNG — غالبًا سكرين شوت. طبيعي، بس سهل جدًا يتعدل." : isJpeg ? "JPEG — صورة عادية." : "نوع الصورة غير معروف." });
 
     if (/photoshop|lightroom|snapseed|picsart|pixlr|canva|paint|gimp|affinity|editor|retouch/i.test(software)) {
-      out.push({ level: "bad", title: "الصورة عدّت على برنامج تعديل", detail: "بيانات الصورة بتقول إنها اتفتحت في: " + software + ". إيصال التحويل الحقيقي مش بيعدي على برنامج تعديل صور." });
+      out.push({ level: "bad", title: "الصورة عدّت على برنامج تعديل", detail: "بيانات الصورة بتقول إنها اتفتحت في: " + software + "." });
     } else if (software) {
-      out.push({ level: "info", title: "برنامج مسجّل في بيانات الصورة", detail: "البرنامج: " + software + ". لو مش عارف البرنامج ده، اسأل اللي بعتلك الإيصال." });
+      out.push({ level: "info", title: "برنامج مسجّل في بيانات الصورة", detail: "البرنامج: " + software + "." });
     }
 
     if (exif.Make || exif.Model) {
-      out.push({ level: "ok", title: "بيانات كاميرا موجودة", detail: "الصورة متصوّرة بكاميرا " + [exif.Make, exif.Model].filter(Boolean).join(" ") + ". ده مش دليل على صحة الإيصال، بس معناه إن الصورة مش مجرد سكرين شوت." });
+      out.push({ level: "ok", title: "بيانات كاميرا موجودة", detail: "الصورة متصوّرة بكاميرا " + [exif.Make, exif.Model].filter(Boolean).join(" ") + "." });
     } else if (isJpeg) {
-      out.push({ level: "info", title: "مفيش بيانات كاميرا", detail: "الصورة مقطوعة من الشاشة أو اتبعتت على واتساب (اللي بيمسح البيانات). ده طبيعي، بس معناه إن مفيش حاجة تأكد إنها متعدلتش." });
+      out.push({ level: "info", title: "مفيش بيانات كاميرا", detail: "سكرين شوت أو اتبعتت على واتساب. طبيعي، بس مفيش حاجة تأكد إنها متعدلتش." });
     }
-
-    if (exif.DateTime) {
-      const d = new Date(exif.DateTime.replace(/^(\d{4}):(\d{2}):(\d{2})/, "$1-$2-$3"));
-      if (!isNaN(d)) {
-        const ageH = (Date.now() - d.getTime()) / 36e5;
-        out.push({ level: "info", title: "تاريخ في بيانات الصورة", detail: "الصورة مسجّلة بتاريخ " + U.fmtDate(d) + (ageH < -2 ? " — تاريخ في المستقبل، ده مش طبيعي." : ageH > 24 * 30 ? " — قديمة، اتأكد إنها للإيصال المطلوب." : ".") });
-        if (ageH < -2) out[out.length - 1].level = "bad";
-      }
-    }
-
-    if (exif.Artist || exif.ImageDescription) {
-      out.push({ level: "info", title: "نص مكتوب جوه بيانات الصورة", detail: "فيه بيانات إضافية في الصورة: " + [exif.Artist, exif.ImageDescription].filter(Boolean).join(" — ").slice(0, 80) });
-    }
-
-    const kb = Math.round(file.size / 1024);
-    out.push({ level: "info", title: "حجم الصورة", detail: kb + " كيلوبايت. الصور اللي بتتصور بالكاميرا عادة أكبر من كده بكتير." });
-
     return out;
   }
 
