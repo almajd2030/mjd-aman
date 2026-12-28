@@ -235,7 +235,7 @@
       return [{ level: "info", title: "مقدرتش أقرا الإيصال", detail: "الصورة مش واضحة أو مش إيصال. جرّب صورة أوضح." }];
     }
     const amounts = (clean.match(/\d[\d.,]{1,10}/g) || []).map((x) => x.replace(/,/g, "")).filter((x) => !isNaN(+x));
-    const ops = clean.match(/\b\d{8,}\b/g) || [];
+    const ops = (clean.match(/\b\d{8,}\b/g) || []).filter((x) => !/^01\d{9}$/.test(x));
     const dates = clean.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/) || clean.match(/\b(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/);
 
     if (amounts.length) {

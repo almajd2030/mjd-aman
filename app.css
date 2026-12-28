@@ -186,8 +186,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .scamcell svg{color:var(--brand2)}
 .scamcell:active{transform:scale(.98)}
 .scamcell.on{border-color:rgba(255,106,31,.6);background:rgba(255,106,31,.12)}
-textarea.ta{width:100%;min-height:92px;resize:vertical;background:#0c1116;border:1px solid var(--line2);border-radius:14px;padding:12px;outline:0;font-size:14.5px;line-height:1.7}
-textarea.ta:focus{border-color:rgba(255,106,31,.6)}
+textarea.ta,input.ta{width:100%;min-height:92px;resize:vertical;background:#0c1116;border:1px solid var(--line2);border-radius:14px;padding:12px;outline:0;font-size:14.5px;line-height:1.7}
+textarea.ta:focus,input.ta:focus{border-color:rgba(255,106,31,.6)}
 .counter{text-align:left;font-size:11.5px;color:var(--muted2);margin-top:4px}
 .filepick{display:flex;align-items:center;gap:10px;padding:14px;border-radius:14px;border:1px dashed var(--line2);background:#0c1116;color:var(--muted);font-size:14px}
 .filepick.has{border-style:solid;border-color:rgba(40,199,111,.4);color:#a9edc6}
